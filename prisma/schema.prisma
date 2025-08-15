@@ -1,0 +1,187 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// schema.prisma
+
+
+enum UserType {
+  ADMIN
+  RECRUITER
+  CANDIDATE
+}
+
+enum EContractType {
+  Remoto
+  Presencial
+  Home_office
+  Hibrido
+}
+
+enum EModelOperation {
+  CLT
+  CNPJ
+  Cooperado
+  Estagio
+  Jovem_aprendiz
+  Freelancer
+}
+
+enum ETrainningType {
+  Bacharelado
+  Pos_Graduacao
+  Tecnologo
+  Curso_Livre
+  Curso_Tecnico
+  Bootcamp_Tecnico
+}
+
+enum EStatusApplication {
+  Em_Analise
+  Aprovado
+  Rejeitado
+}
+
+model User {
+  id         Int       @id @default(autoincrement())
+  name       String
+  photoUrl   String?   @db.VarChar(255)
+  lastname   String
+  email      String    @unique
+  password   String
+  typeUser   UserType  @map("user_type")
+
+  // 1–1 opcional: um usuário pode ter UMA company (se recruiter)
+  company     Company?
+
+  // 1–1 opcional: um usuário pode ter UM currículo
+  curriculum  Curriculum?
+
+  // 1–N: um usuário pode aplicar em muitas vagas
+  applications Application[]
+}
+
+model Company {
+  id            Int     @id @default(autoincrement())
+  recruiterId   Int     @map("recruiter_id") @unique
+  name          String
+  cnpj          String
+  valuesCompany String  @map("values_company")
+  city          String
+  state         String
+  logoUrl       String? @db.VarChar(255) @map("logo_Url")
+  coverUrl      String? @db.VarChar(255)
+  about         String
+
+  recruiter User  @relation(fields: [recruiterId], references: [id])
+  jobs      Job[]
+}
+
+model Job {
+  id             Int             @id @default(autoincrement())
+  companyId      Int             @map("company_id")
+  exclusivePcd   Boolean         @map("exclusive_pcd")
+  title          String
+  about          String
+  requirements   String
+  benefits       String
+  salary         Float
+  contractType   EContractType   @map("contract_type")
+  modelOperation EModelOperation @map("model_operation")
+  city           String
+  state          String
+
+  company      Company       @relation(fields: [companyId], references: [id])
+  applications Application[]
+}
+
+model Application {
+  id        Int                 @id @default(autoincrement())
+  jobId     Int
+  userId    Int
+  status    EStatusApplication  @default(Em_Analise) @map("status_job")
+  // adicione aqui outros campos do IApplication se houverem (ex.: createdAt, notes, etc.)
+
+  job  Job  @relation(fields: [jobId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([jobId])
+  @@index([userId])
+  // Evita duplicidade: mesmo usuário aplicar duas vezes para a mesma vaga
+  @@unique([userId, jobId])
+}
+
+model Curriculum {
+  id           Int        @id @default(autoincrement())
+  candidateId  Int        @unique
+  datenasc     DateTime
+  gender       String
+  sex          String
+  isPcd        Boolean
+  deficiency   String?    @db.VarChar(255)
+  linkedinUrl  String?    @db.VarChar(255)
+  githubUrl    String?    @db.VarChar(255)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // 1–1: currículo pertence a um usuário
+  candidate   User        @relation(fields: [candidateId], references: [id])
+
+  // 1–N: um currículo tem muitas experiencias, trainings e skills
+  experiences Experience[]
+  trainnings  Trainning[]
+  skills      Skill[]
+}
+
+model Experience {
+  id           Int       @id @default(autoincrement())
+  office       String
+  companyName  String    @map("company_name")
+  description  String
+  startDate    DateTime  @map("start_date")
+  active       Boolean
+  endDate      DateTime  @map("end_date")
+  curriculumId Int
+
+  curriculum Curriculum @relation(fields: [curriculumId], references: [id])
+
+  @@index([curriculumId])
+}
+
+model Skill {
+  id           Int    @id @default(autoincrement())
+  name         String
+  curriculumId Int    @map("curriculum_id")
+
+  curriculum Curriculum @relation(fields: [curriculumId], references: [id])
+
+  @@index([curriculumId])
+}
+
+model Trainning {
+  id            Int             @id @default(autoincrement())
+  title         String
+  description   String
+  startDate     DateTime        @map("start_date")
+  previsionDate DateTime?       @map("prevision_date")
+  active        Boolean
+  endDate       DateTime        @map("end_date")
+  curriculumId  Int             @map("curriculum_id")
+  trainningType ETrainningType  @map("trainning_type")
+
+  curriculum Curriculum @relation(fields: [curriculumId], references: [id])
+
+  @@index([curriculumId])
+}
